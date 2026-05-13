@@ -1,0 +1,28 @@
+\chapter{Scope, assumptions, and how we read the results}
+\label{ch:errors}
+
+We put this chapter first on purpose. Grades aside, it is the ``read me before you panic'' page: what is simulated, what is assumed, and where a sceptical reader should look if something looks off.
+
+\section{What the project actually contains}
+
+Think of it as a chain of Python scripts rather than a single clever model. Ballistics gives you pressures and temperatures for a shot. Degradation nudges bore and crack once those peaks exist. Monte Carlo walks thousands of shots across many barrels and writes a big CSV. Preprocessing slices that CSV into overlapping windows and packs tensors for Keras. Training saves weights and a scaler; the plot script redraws figures from the same files so we are not screenshot-hunting.
+
+\section{Ground truth here is the simulator}
+
+Everything the LSTM learns is labelled by the same twin that made the data. That is both convenient and dangerous: convenient because labels are always consistent; dangerous because mistakes in physics propagate straight into ``ground truth.'' We are not comparing to live-fire telemetry in this project---only to our own simulator---so a weird plot usually means ``grep the physics,'' not ``tweak the dropout.''
+
+\section{Sanity pass before deep learning}
+
+\texttt{analyze\_training\_data.py} is not glamorous. It mostly plots histograms, checks whether columns move, and flags correlations that are either trivial or suspicious. We run it when we change preprocessing or ballistics and do not want to waste an hour of GPU time learning noise.
+
+\section{How we talk about model quality}
+
+We log MAE-style loss because people understand ``average shots wrong'' better than abstract scores. Early stopping is on because student projects love to overfit. Beyond that, we tried not to turn the report into a leaderboard: if the pressure trace looks like a flat line, no amount of LSTM units fixes that. The write-up leans on plots and file checks more than on cherry-picked digits from one split.
+
+\section{Where uncertainty still lives}
+
+Solvers lie a little. Gas laws are shortened. Steel constants are tabulated guesses. Monte Carlo spread is only as honest as the jitter model. The network is another layer of approximation on top. Listing that stack is not pessimism---it is just how engineering models work at this scale.
+
+\section{How later chapters use this chapter}
+
+Later sections still cite equations and filenames, but they all assume the same workflow above. If two chapters disagree, trust the repository copy and treat the PDF as a snapshot.

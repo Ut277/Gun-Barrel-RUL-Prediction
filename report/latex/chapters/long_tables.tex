@@ -1,0 +1,56 @@
+\chapter{Parameter Catalogue and Sensitivity Notes}
+\label{app:long}
+
+\noindent
+This long table started life as a cheat sheet while we were changing constants. Treat every cell as ``check the \texttt{.py} file,'' not as certified hardware data.
+
+\begin{longtable}{@{}p{3.2cm}p{3cm}p{7.5cm}@{}}
+\toprule
+Module & Parameter & Notes / first-order effect \\
+\midrule
+\endfirsthead
+\toprule
+Module & Parameter & Notes / first-order effect \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{interior\_ballistics} & $m_{\mathrm{proj}}$ & Shifts kinetic energy at fixed $P$; couples to acceleration integral. \\
+& $m_p$ & Strongest lever on peak pressure and impulse in many \textsc{lpm}s. \\
+& $u_1, n$ & Burn rate curve shape; interacts with covolume and chamber volume. \\
+& $b$ & Real gas stiffening; large $b$ can suppress unphysical densities but alter timing. \\
+& $\gamma, R$ & Temperature--pressure partition; affects $T_{\max}$ used indirectly in twin. \\
+& $V_0$ & Chamber volume sets initial density for a given charge mass. \\
+& tolerances (\texttt{solve\_ivp}) & Tighter $\Rightarrow$ higher CPU; looser $\Rightarrow$ biased extrema. \\
+\midrule
+\texttt{degradation\_laws} & $k$ (Archard) & Linear scaling of $\Delta D$ per shot with $P_{\max}$ in simplified law. \\
+& $C,m$ (Paris) & Exponent $m$ controls stability of crack growth; $C$ sets rate scale. \\
+& thresholds & Hard fail criteria truncate tails of life distribution abruptly. \\
+\midrule
+\texttt{monte\_carlo} & jitter $\sigma_p$ & Increases spread of lives; too large $\Rightarrow$ unrealistic extreme pressures. \\
+& \texttt{NUM\_BARRELS} & Monte Carlo standard error scales $\propto 1/\sqrt{N_B}$. \\
+& \texttt{max\_shots} & Caps right tail; can bias mean life if failures rarely occur before cap. \\
+\midrule
+\texttt{data\_preprocessor} & window $W$ & Larger $W$ increases context but shrinks number of windows per barrel. \\
+& \texttt{.npz} bundle & Stores full time-depth tensors for the LSTM plus parallel manifest CSV. \\
+& scaler type & Min--max on stacked training features; save \texttt{scaler.pkl} for inference. \\
+\midrule
+\texttt{analyze\_training\_data} & exploratory plots & Quick correlation and distribution checks before trusting the learner. \\
+\midrule
+\texttt{lstm\_model} & units & Capacity vs.\ data volume; too large $\Rightarrow$ overfit on small $N$. \\
+& dropout & Regularization; too high $\Rightarrow$ underfit. \\
+& batch size & Noise in gradients; interacts with learning rate schedule. \\
+& epochs / early stop & Stops when validation metric plateaus; log curves in \texttt{training\_history.json}. \\
+\end{longtable}
+
+\vspace{1em}
+\noindent\textbf{If you extend the project}
+\begin{enumerate}[leftmargin=*]
+  \item Perturb propellant mass a few percent and histogram peak pressures.
+  \item Try a barrel-wise train/test split and compare error qualitatively to the default shuffle.
+  \item Swap Archard's linear pressure dependence for something sublinear and see how life spreads.
+  \item Add modest Gaussian noise on ``sensor'' readings of $D$ and see how wide prediction bands get with a bootstrap.
+\end{enumerate}

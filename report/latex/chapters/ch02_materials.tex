@@ -1,0 +1,106 @@
+\chapter{Material Degradation: Wear and Fatigue}
+\label{ch:materials}
+
+\section{Why separate wear and fatigue pathways?}
+\label{sec:whysep}
+
+Real barrels can fail from erosion opening the bore, from fatigue cracks cycling with pressure, or from both talking to each other. We split the story on purpose: Archard-style wear nudges diameter each shot, Paris-style fatigue nudges crack length \cite{archard1953,paris1961,astm647}. Neither law is perfect, but both are cheap to evaluate inside a Monte Carlo loop---unlike a full crystal-plasticity mesh you would never finish in time.
+
+\section{Archard wear: pressure--path scaling}
+\label{sec:archard}
+
+Archard's adhesive/abrasive wear model relates normal load, sliding distance, and hardness to worn volume. Reduced to a scalar update per shot in \texttt{degradation\_laws.py}, bore enlargement is driven by peak pressure and barrel length,
+\begin{equation}
+  \Delta D \;\propto\; k\, P_{\max}\, L,
+\end{equation}
+with empirical wear coefficient $k$ tied to material pair and surface finish. In plain words: bigger peaks bash the surface harder in this toy model. What is missing is shear versus velocity detail, melt films, and all the chemistry people argue about at conferences.
+
+\section{Paris fatigue: cycles and stress-intensity proxy}
+\label{sec:paris}
+
+Paris' law postulates subcritical crack growth per cycle,
+\begin{equation}
+  \frac{\dd a}{\dd N} = C (\Delta K)^m,
+\end{equation}
+with material constants $(C,m)$ in a log-linear regime of the $\dd a/\dd N$ vs.\ $\Delta K$ curve. The code uses a rough $\Delta K$ proxy tied to pressure and crack size so we are not solving a 3-D corner crack every shot. We also set the fatigue threshold so something actually moves once ballistics started producing realistic peaks---otherwise Paris sits idle and the crack plot lies to you.
+
+\section{Failure surfaces and competition}
+\label{sec:failure}
+
+\texttt{FailureDetector} watches bore against a maximum and crack against a critical length; whichever trips first ends the barrel in our loop. If pressures are tiny, both mechanisms nap; if coefficients are angry, everything dies instantly. Debugging wear plots is faster than staring at LSTM loss when that happens.
+
+\section{Material dataclass: 4340 steel placeholders}
+\label{sec:4340}
+
+\texttt{BarrelMaterial} is basically a labelled bag of constants: wear coefficient, Paris $C$ and $m$, and a few fracture-style cutoffs. None of it was fit to a specific melt lot; it is a starting point we later nudged until Monte Carlo lives looked sane.
+
+\section{Coupling to the ballistics engine}
+\label{sec:couple}
+
+Each shot in \texttt{monte\_carlo\_generator.py} draws a propellant multiplier, runs ballistics, pulls $P_{\max}$ and $T_{\max}$, updates $(D,a)$, updates \RUL, appends a CSV row. Progress prints stay ASCII-only because Windows consoles threw Unicode errors halfway through long runs---boring fix, annoying bug.
+
+\section{Tuning so synthetic lives feel like thousands of shots, not dozens}
+\label{sec:tuning}
+
+At first the bore opened so fast it violated our tolerance in a laughably small number of shots, or cracks never grew because the Paris threshold sat above the $\Delta K$ proxy we actually computed. Scaling Archard back and aligning the threshold with post-fix pressures fixed the ``nothing happens'' and ``everything explodes'' extremes.
+
+We also found a fake long life: a per-shot crack cap that was huge relative to Paris growth let the crack sprint to its limit in a short plateau of shots. Lowering that cap let crack and wear race each other over thousands of shots instead. None of this is a claim that we matched NATO data---we just stopped the twin from telling two contradictory stories.
+
+\section{How this would connect to real barrels}
+\label{sec:calroad}
+
+If we had metrology from a range day, we would fit $k$, $C$, and $m$ to measured $D$ and $a$ curves. We did not, so ``tuning'' here means ``until the CSV plots look like a barrel that lived and died slowly enough to learn from.''
+
+\section{Figures from ensemble histories}
+\label{sec:matfigs}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{03_bore_degradation.png}
+  \caption{Bore diameter trajectories and cohort mean from \texttt{barrel\_life\_histories.csv}.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{04_crack_growth.png}
+  \caption{Crack length trajectories and cohort mean (same data source).}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{05_failure_distribution.png}
+  \caption{Distribution of last recorded shot index per barrel (interpret as failure only if simulation terminates at failure).}
+\end{figure}
+
+\section{Honest limits of the wear and crack rules}
+\label{sec:matlim}
+
+We update bore and crack with one scalar step each shot. There is no temperature map through the wall, no copper wash, no 3-D crack front. For a BTP twin that is an acceptable shortcut as long as nobody treats the curves as calibrated for procurement.
+
+\section{Multiaxial stress and simplifications to a scalar update}
+\label{sec:multiax}
+
+Real steel sees hoop, axial, and radial stress with gradients. Our code folds that complexity into effective increments so global trends still move in the right direction. Going further would mean weight functions or \textsc{fem}, which is out of scope here.
+
+\section{Thermal transients and coupling to wear}
+\label{sec:thermal}
+
+Gas temperatures spike above what bulk steel could survive if they lasted forever; in reality the pulse is short and heat barely soaks in. A serious model would couple a wall conduction equation. We skipped that and lived with the bias---worth mentioning so nobody thinks we ``proved'' thermal wear.
+
+\section{Paris regime partitioning}
+\label{sec:regimes}
+
+Paris is really three regimes on log paper. We use a single power law for simplicity; a piecewise law with a threshold shift (sketched below) is the textbook upgrade if someone extends the project:
+\begin{equation}
+  \frac{\dd a}{\dd N} =
+  \begin{cases}
+    0, & \Delta K \le \Delta K_{\mathrm{th}},\\
+    C (\Delta K - \Delta K_{\mathrm{th}})^m, & \Delta K_{\mathrm{th}} < \Delta K < K_{\mathrm{Ic}}/Q,
+  \end{cases}
+\end{equation}
+with shape factor $Q$; that buys physicality at the cost of more knobs to calibrate.
+
+\section{Chapter summary}
+\label{sec:matsum}
+
+Wear and fatigue are the bridge from repeated pressure spikes to measurable damage. We coded that bridge, fought the parameters until lives stretched over thousands of shots, and only then passed the CSV forward to the LSTM chapter.

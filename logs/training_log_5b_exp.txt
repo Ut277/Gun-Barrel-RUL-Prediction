@@ -1,0 +1,13 @@
+======================================================================
+LSTM MODEL TRAINING LOG
+======================================================================
+
+Test Set Results:
+  MAE:  139.96 shots
+  RMSE: 180.26 shots
+  R²:   0.9510
+
+Training Details:
+  Epochs trained: 45
+  Final train loss: 294.2152
+  Final val loss: 193.7531

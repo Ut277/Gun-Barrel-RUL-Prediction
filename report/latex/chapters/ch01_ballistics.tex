@@ -1,0 +1,131 @@
+\chapter{Interior Ballistics Physics (Lumped-Parameter Model)}
+\label{ch:ballistics}
+
+\section{Motivation and modelling hierarchy}
+\label{sec:ball_motiv}
+
+Full interior ballistics with CFD, mesh motion, and chemistry resolved in space is out of reach when you want hundreds of thousands of shots for a class project. A lumped-parameter model (\textsc{lpm}) keeps a handful of coupled \textsc{ode}s instead: you lose detail, but you can still hand peak pressure, temperature, and a sensible muzzle motion to whatever wear model sits downstream \cite{carlucci2018}. That trade-off is the whole reason this chapter exists.
+
+\section{State vector and governing balances}
+\label{sec:state}
+
+Let the state be $\mathbf{y} = [x, v, Z, U]^\top$ where $x$ is projectile travel (\si{m}), $v$ velocity (\si{m\,s^{-1}}), $Z\in[0,1]$ normalized burned propellant mass fraction, and $U$ internal energy of gas (\si{J}). The implementation in \texttt{interior\_ballistics.py} integrates
+\begin{align}
+  \dot x &= v, \\
+  m \dot v &= A P - F_{\mathrm{friction}}, \\
+  \dot Z &= f_{\mathrm{burn}}(P,\ldots), \\
+  \dot U &= g_{\mathrm{energy}}(P, v, \dot Z, \ldots),
+\end{align}
+with bore cross-section $A=\pi d^2/4$. Friction and burn details differ between textbook sketches and our file---if you reproduce numbers, open \texttt{interior\_ballistics.py} and match the right-hand side there, not only this summary.
+
+\section{Real gas bookkeeping: Noble--Abel equation of state}
+\label{sec:nobleabel}
+
+A common extension to ideal gas is the Noble--Abel \textsc{eos}
+\begin{equation}
+  P = \frac{R \rho T}{1 - b \rho},
+  \label{eq:nobleabel}
+\end{equation}
+where $R$ is the specific gas constant for propellant products, $\rho$ gas density, and $b$ covolume accounting for finite molecular volume. Temperature follows from an internal energy closure $U = m_{\mathrm{gas}} c_v T$ with appropriate mixture rules. Equation~\eqref{eq:nobleabel} regularizes high-density states; the running code also uses bounded clipping so the integrator does not wander into nonsense states while still allowing rifle-scale peaks.
+
+\section{Propellant combustion: Vieille-type burn rate}
+\label{sec:vieille}
+
+Empirical burn laws relate surface regression rate to pressure,
+\begin{equation}
+  r = u_1 P^{n},
+\end{equation}
+with constants $(u_1,n)$ fitted to strand burner or closed-vessel data. In \textsc{lpm} coupling, burn advances $Z$ and feeds gas generation terms in the energy equation. Peak pressure listens to propellant mass and to $(u_1,n)$ more than we would like; that is why Monte Carlo jitters charge a little shot to shot instead of pretending every round is identical.
+
+\section{Numerical solution and time-stepping}
+\label{sec:num}
+
+The code calls \texttt{scipy.integrate.solve\_ivp}. Stiffness shows up when pressure spikes at bullet start; loosen tolerances only after you are sure the model is not masking a physics bug. Halving tolerances and comparing peaks is still the cheapest convergence check we know.
+
+\section{Outputs used by the digital twin}
+\label{sec:outputs}
+
+Per shot, the engine writes \texttt{data/dummy\_shots\_data.csv} with time, position, velocity, pressure, and temperature columns. Monte Carlo only needs the peaks for wear, but the CSV is still useful when you want to eyeball a curve after a code change. Figures~\ref{fig:pcurve} and~\ref{fig:tcurve} were generated from whatever that file contained after the last run---no hand-drawn ``textbook'' curves.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{01_pressure_single_shot.png}
+  \caption{Pressure vs.\ time from the last \texttt{dummy\_shots\_data.csv} we had on disk when figures were rebuilt.}
+  \label{fig:pcurve}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{02_temperature_single_shot.png}
+  \caption{Temperature vs.\ time from the same single-shot simulation output.}
+  \label{fig:tcurve}
+\end{figure}
+
+\section{What we fixed on the ballistics side (plain language)}
+\label{sec:fixes}
+
+The first builds embarrassed us: $P_{\max}$ hugged atmospheric values, so wear never woke up. The fix was less about ``tweak one constant'' and more about lining up the Noble--Abel style gas path, covolume, clipping, and propellant bookkeeping so mass does not quietly drift between shots.
+
+Another headache showed up after burn completed. We had effectively turned off the gas push too early, so velocities at the muzzle looked like a rounding error. Blowdown now keeps the pressure--force term alive while the gas expands---otherwise you get pretty burn curves and useless speeds.
+
+Chamber volume, burn parameters, integration window, and tolerances were nudged together until traces looked like the cartoons in ballistics books: a rise, a peak, a fall, and exit speeds in the hundreds of m/s instead of near zero. We also removed an extra pressure-scaling knob on the thermodynamic path so we were not fixing mistakes with a second mistake. None of this replaces a range test; it just stops the twin from fighting itself.
+
+\section{Sanity checks we used}
+\label{sec:valid}
+
+We still compare shapes before comparing numbers to NATO tables. Does pressure leave ambient? Does it come back down? Does velocity increase along the bore in the saved interval? If any of that fails, we do not touch Archard or the LSTM until ballistics behaves.
+
+\section{What this model leaves out (in one place)}
+\label{sec:extend}
+
+This is still a 0-D gas in a lumped chamber with a burn law and a real-gas closure. We are not doing coppering, wall heat soak-in, or moving-grid CFD. Those omissions are fine for coursework scope---just do not quote these peaks in a safety memo.
+
+\section{Representative 7.62\,mm NATO parameters (as coded)}
+\label{sec:nato}
+
+Table~\ref{tab:nato} lists indicative parameters embedded in \texttt{InteriorBallisticsEngine} for classroom-scale simulation. These must not be mistaken for classified or proprietary military data; they are literature-aggregated placeholders requiring independent verification before any operational decision.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Indicative parameters in the reference implementation (verify in code before citing numerically).}
+  \label{tab:nato}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Quantity & Order of magnitude \\
+    \midrule
+    Projectile mass $m$ & $\sim\SI{9.72}{g}$ \\
+    Bore diameter $d$ & \SI{7.62}{mm} \\
+    Barrel length $L$ & $\sim\SI{0.55}{m}$ \\
+    Propellant mass $m_p$ & $\sim\SI{42}{g}$ \\
+    Specific gas constant $R$ & $\sim\SI{370}{J\,kg^{-1}\,K^{-1}}$ \\
+    Heat ratio $\gamma$ & $\sim 1.26$ \\
+    Covolume $b$ & $\sim\SI{1.15e-3}{m^3\,kg^{-1}}$ \\
+    Burn constants $(u_1,n)$ & empirically set \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Dimensional scaling and characteristic scales}
+\label{sec:scaling}
+
+If you nondimensionalise the \textsc{ode}s with a reference pressure, density from charge over chamber volume, and a sound-speed-based time, you get a feel for how stiff the problem is. When the system stays ``cold'' relative to that reference, the solver relaxes but the physics may be lying---usually a sign the burn model is not lighting correctly.
+
+\section{Sensitivity analysis (local, first-order)}
+\label{sec:sens}
+
+Brute force still works: nudge $m_p$, $u_1$, or $b$, rerun one shot, and see where $P_{\max}$ moves. Propellant mass and burn exponent are usually the loudest knobs in a small-arm \textsc{lpm}; covolume matters when you push density hard.
+
+\section{Software architecture mapping}
+\label{sec:softmap}
+
+\texttt{InteriorBallisticsEngine} holds cartridge data, builds the derivative closure, and returns a \texttt{pandas.DataFrame} per shot. Monte Carlo keeps one instance around and only perturbs propellant between calls so we are not reallocating giant structs inside the hot loop.
+
+\section{Worked micro-example: interpreting a trajectory}
+\label{sec:micro}
+
+When a run converges, we still squint at the same four things Carlucci-style books show: how fast pressure rises, when the peak lands, how much propellant is gone there, and how steep the blowdown is \cite{carlucci2018}. If the curve looks right but peaks are wrong, it is usually parameters; if the curve is flat, it is usually integration or a disabled term.
+
+\section{Chapter summary}
+\label{sec:ball_sum}
+
+Ballistics feeds the twin. After the fixes above, those feeds are at least in the right ballpark for wear and fatigue. Chapter~\ref{ch:materials} spends time on what happens when those peaks repeat.

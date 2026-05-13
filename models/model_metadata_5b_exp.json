@@ -1,0 +1,17 @@
+{
+  "architecture": "LSTM with Dense layers",
+  "sequence_length": 50,
+  "num_features": 4,
+  "lstm_units": 64,
+  "dense_units": 32,
+  "dropout_rate": 0.2,
+  "input_shape": [
+    50,
+    4
+  ],
+  "output_shape": 1,
+  "test_mae": 139.95968627929688,
+  "test_rmse": 180.26272601573794,
+  "test_r2": 0.9510137438774109,
+  "epochs_trained": 45
+}

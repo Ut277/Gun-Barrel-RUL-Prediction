@@ -1,0 +1,50 @@
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Tectonic LaTeX engine (large binaries)
+report/latex/_tectonic/
+
+# LaTeX build artifacts
+*.aux
+*.lof
+*.log
+*.lot
+*.out
+*.toc
+*.bbl
+*.blg
+*.synctex.gz
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Office temp files
+~$*
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs (keep structure, ignore contents)
+logs/*.log
+
+# Byte-compiled
+*.egg-info/
+dist/
+build/

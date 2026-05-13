@@ -1,0 +1,34 @@
+# Gun Barrel Digital Twin - Python Dependencies
+# Install with: pip install -r 01_DEPENDENCIES.txt
+
+# Core Scientific Computing
+numpy>=1.23.0            # Numerical arrays and math
+scipy>=1.10.0            # ODE solvers (solve_ivp), special functions
+pandas>=2.0.0            # Data frames and CSV handling
+
+# Data Preprocessing & ML
+scikit-learn>=1.2.0      # MinMaxScaler, train_test_split, metrics
+
+# Deep Learning
+tensorflow>=2.12.0       # Keras LSTM, neural network training
+# OR pytorch (alternative):
+# torch>=2.0.0
+# torchvision>=0.15.0
+
+# Visualization
+matplotlib>=3.7.0        # Plotting (numpy arrays to PNG figures)
+seaborn>=0.12.0          # Statistical visualization enhancements
+
+# Optional: Advanced features
+jupyter>=1.0.0           # Interactive notebooks (for exploration)
+ipython>=8.0.0           # Enhanced Python shell
+
+# Optional: Data validation
+pydantic>=1.10.0         # Data validation using Python type annotations
+
+# Notes:
+# - Python 3.8+ required
+# - TensorFlow can be CPU-only (faster install) or GPU-enabled (requires CUDA)
+# - For CPU-only: pip install tensorflow[and-cuda]
+# - For GPU: pip install tensorflow (with NVIDIA drivers + CUDA + cuDNN setup)
+# - All packages are pure Python or have pre-compiled wheels (no C++ compilation needed)

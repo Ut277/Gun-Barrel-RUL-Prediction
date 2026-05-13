@@ -1,0 +1,50 @@
+\chapter{Results and digital twin walk-through}
+\label{ch:results}
+
+\section{What we ran end to end}
+
+Roughly this order: kick \texttt{interior\_ballistics.py} when we want a clean single-shot trace; run \texttt{monte\_carlo\_generator.py} until \texttt{barrel\_life\_histories.csv} looks populated; run \texttt{data\_preprocessor.py} to mint \texttt{training\_sequences.npz}, the manifest CSV, and \texttt{scaler.pkl}; optionally poke \texttt{analyze\_training\_data.py} when we are suspicious of a column; train with \texttt{lstm\_model.py}; regenerate figures with \texttt{plots\_generator.py}. Logs in \texttt{logs/} are the paper trail for training. Monte Carlo prints were stripped to ASCII after Windows once crashed on a checkmark halfway through a long batch---small detail, real annoyance.
+
+\section{What the files contain}
+
+Life histories are boring tabular truth: one row per shot with pressures, temperatures, geometry, crack, and \RUL. Preprocessing slices those histories into overlapping windows and stores tensors, not prettified aggregates. The manifest exists so we can still answer ``which rows built this tensor?'' without diffing binary by hand.
+
+\section{Figures we rely on in this chapter}
+
+We leaned on twin-wide views here instead of scatter plots whose story changes every retrain.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{10_digital_twin_comparison.png}
+  \caption{Cohort comparison from the Monte Carlo CSV---good sanity check that lives diverge a bit barrel to barrel.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.88\textwidth]{11_data_pipeline.png}
+  \caption{Block diagram of filenames; handy when someone asks ``where does this live?'' in the demo.}
+\end{figure}
+
+\section{How this ties to Chapter~\ref{ch:ballistics} and Chapter~\ref{ch:materials}}
+
+Single-shot $P(t)$ and $T(t)$ live in Chapter~\ref{ch:ballistics}; bore and crack ensembles live in Chapter~\ref{ch:materials}. This chapter is basically the glue: it shows how those pieces land in one folder before Keras ever starts.
+
+\section{Digital twin layers (as implemented)}
+
+We stared at ODE output until the pressure pulse looked alive, scrolled CSVs until bore and crack moved the way failure mechanics intuition expects, and watched training loss flatten when early stopping fired. Industrial twins get independent sensors and test harnesses; ours is the coursework bundle described earlier, warts and all.
+
+\section{What we already learned from building it}
+
+Failure rules are easy to hand-wave on a whiteboard and painful to code consistently. Window overlap matters more than students expect until they try to debug misaligned labels. Saving the scaler next to the weights is not optional if you ever want inference without silently rescaling wrong.
+
+\section{Small follow-ups we did not block the report on}
+
+Barrel-wise splits, attention models, whatever---interesting, not required to understand what is already in Git.
+
+\section{Safety note}
+
+Coursework only. Do not point this twin at anything that goes bang without a human expert in the loop.
+
+\section{Chapter summary}
+
+Pipeline story plus two figures; numbers deliberately kept light. If you need more metrics, rerun the scripts and read the logs yourself---they will be fresher than anything we freeze here.

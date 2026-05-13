@@ -1,0 +1,99 @@
+% =============================================================================
+% Gun Barrel Digital Twin -- RUL Prediction (40-page technical report)
+% Build: pdflatex main (twice for TOC/refs) from this directory
+% =============================================================================
+\documentclass[11pt,a4paper,oneside]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.6cm,bindingoffset=0mm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{longtable}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../../visualization/figures/}}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{black!30},
+  columns=fullflexible
+}
+
+\newcommand{\RUL}{\textsc{rul}}
+\newcommand{\Pa}{\mathrm{Pa}}
+\newcommand{\dd}{\mathrm{d}}
+
+\title{\textbf{Hybrid Digital Twin for Gun-Barrel\\Remaining Useful Life (\RUL) Prediction}}
+\author{Utsav (22321036) \and Arsh Attri (22123010)}
+\date{}
+
+\begin{document}
+\setstretch{1.15}
+
+\begin{titlepage}
+  \centering
+  \vspace*{0.8cm}
+  {\LARGE\bfseries Hybrid Digital Twin for Gun-Barrel\\[0.35em]Remaining Useful Life (\RUL) Prediction\par}
+  \vspace{0.55cm}
+  {\large B.Tech.\ project report\par}
+  \vspace{1.1cm}
+  % College logo: report/logo_color.jpg (path is relative to this main.tex file).
+  \includegraphics[width=0.78\textwidth,keepaspectratio]{../logo_color.jpg}
+  \vspace{1.6cm}
+  \begin{minipage}{0.88\textwidth}
+    \raggedright
+    \large
+    Name :- Utsav, 22321036\\[0.9em]
+    Name :- Arsh Attri , 22123010\\[1.4cm]
+    Supervisor signature :-\\[0.35em]
+    % Blank vertical space only (no placeholder text) for handwritten signature
+    \rule{0pt}{3.4cm}
+  \end{minipage}
+  \vfill
+\end{titlepage}
+
+\begin{abstract}
+Gun barrels do not fail all at once; they accumulate damage shot by shot. We tried to mirror that story in code: a fast lumped-parameter interior ballistics solver, simple wear and crack rules, a Monte Carlo loop that jitters propellant a bit so not every virtual barrel is identical, and finally an LSTM that looks at short histories and guesses how many shots are left.
+
+Getting there was messy at first. Pressures used to sit near ambient, muzzle speeds looked like typos, and lives either died in a blink or sat on a fake plateau. We had to chase those bugs in the ODE side, then rebalance Archard/Paris settings so bore and crack evolve over something like a real service band. For learning, we stopped feeding the network a single averaged vector pasted fifty times---each training window is now fifty real timesteps with four channels (pressure, temperature, bore, crack), saved as an \texttt{.npz} bundle with a small CSV manifest so we can still trace rows back to a barrel.
+
+There is also a tiny analysis script to stare at correlations before we pretend the neural net is magic. Figures in the report come straight from the pipeline outputs. We do not hang the whole grade on one test-set number; the next chapter says why.
+\end{abstract}
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\input{chapters/ch00_errors}
+\input{chapters/ch01_ballistics}
+\input{chapters/ch02_materials}
+\input{chapters/ch03_lstm}
+\input{chapters/ch04_results}
+
+\appendix
+\input{chapters/appendix_data}
+\input{chapters/long_tables}
+
+\begin{thebibliography}{99}
+\bibitem{carlucci2018} D.~E. Carlucci and S.~S. Jacobson, \emph{Ballistics: Theory and Design of Guns and Ammunition}, 2nd ed., CRC Press, 2018.
+\bibitem{archard1953} J.~F. Archard, ``Contact and rubbing of flat surfaces,'' \emph{Journal of the Royal Society Interface}, 1953.
+\bibitem{paris1961} P.~C. Paris, M.~P. Gomez, and W.~E. Anderson, ``A rational analytic theory of fatigue,'' \emph{Trend in Engineering}, vol.~13, 1961.
+\bibitem{astm647} ASTM E647, ``Standard test method for measurement of fatigue crack growth rates,'' ASTM International.
+\bibitem{hochreiter1997} S. Hochreiter and J. Schmidhuber, ``Long short-term memory,'' \emph{Neural Computation}, 1997.
+\bibitem{nato} Open literature and NATO-style tables for 7.62\,mm ballistics---useful background, not something this repo certifies against.
+\end{thebibliography}
+
+\end{document}

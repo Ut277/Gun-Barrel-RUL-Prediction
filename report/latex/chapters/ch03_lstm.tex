@@ -1,0 +1,78 @@
+\chapter{Deep learning: LSTM for remaining life}
+\label{ch:lstm}
+
+\section{Why we used an LSTM}
+\label{sec:whylstm}
+
+\RUL\ is path dependent: two barrels can look similar at one instant but differ in how they got there. Feedforward nets tend to forget that history. LSTMs \cite{hochreiter1997} keep a gated memory of past inputs, which is why they keep showing up in prognostics papers even when newer architectures exist.
+
+\section{What we feed in and what we predict}
+\label{sec:form}
+
+Each training example is fifty consecutive shots, not a single averaged snapshot copied fifty times. At every timestep we keep four numbers coming straight from the twin: peak pressure, peak temperature, bore diameter, and crack length (already in the units the preprocessor emits). After scaling, Keras sees a tensor shaped like ``time $\times$ channels,'' which is what the LSTM layer expects if it is going to mean anything.
+
+The preprocessor writes \texttt{training\_sequences.npz} for bulk storage and keeps \texttt{training\_sequences.csv} as a manifest so we can still answer ``which barrel, which window?'' MinMax scaling is fit on the training stack in a layout-aware way, and \texttt{models/scaler.pkl} holds whatever we fit---load it at inference or you will scramble inputs.
+
+Targets are remaining life at the window end. Loss is mean absolute error, i.e.\ ``how many shots off are we on average,'' which is easier to explain to a supervisor than a dimensionless score.
+
+\section{What we coded (architecture)}
+\label{sec:arch}
+
+\texttt{LSTMRULPredictor} is a short Keras stack: LSTM $\rightarrow$ dropout $\rightarrow$ dense $\rightarrow$ dropout $\rightarrow$ one linear neuron. Widths match what is saved in \texttt{model\_metadata.json}. Nothing exotic---we wanted something we could train overnight and still defend in viva.
+
+\section{How we trained it}
+\label{sec:train}
+
+Adam, early stopping, reduce-on-plateau when the loss sticks, dropout left on at a moderate level. Checkpoints and history JSON mean we can redraw loss curves without rerunning the whole notebook from memory.
+
+\section{Splits and leakage (short note)}
+\label{sec:leak}
+
+Adjacent windows from the same barrel are siblings; shuffling rows without blocking by barrel leaks future-ish information across the split. We still ship the random split coded in \texttt{lstm\_model.py} because that is what we actually ran; just read this paragraph before claiming field-grade generalisation.
+
+\section{Model settings on file}
+\label{sec:hyper}
+
+Table~\ref{tab:hyper} is a cheat sheet; the JSON file is authoritative if they disagree.
+
+\begin{table}[htbp]
+  \centering
+  \caption{What the metadata file is trying to remind you.}
+  \label{tab:hyper}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Field & Role \\
+    \midrule
+    Sequence length & Shots per window \\
+    Features per step & Four channels from the twin \\
+    LSTM width & Hidden state size \\
+    Dense width & Nonlinear map before the head \\
+    Dropout & Keeps the net from memorising noise \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Figures from our training run}
+\label{sec:mlfigs}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{06_lstm_architecture.png}
+  \caption{Screenshot-style diagram of the Keras model we trained.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{lstm_training_loss.png}
+  \caption{Training vs.\ validation loss from the saved history JSON.}
+\end{figure}
+
+\section{What we actually delivered in this block}
+\label{sec:deliver}
+
+Loader prefers the \texttt{.npz} bundle, falls back to the legacy CSV path only if someone deleted the bundle, trains, saves weights, dumps metadata, and hands the same paths to \texttt{plots\_generator.py}. That is the whole ML slice: boring wiring, but boring wiring is what stops results from drifting between laptops.
+
+\section{Chapter summary}
+\label{sec:mlsum}
+
+We feed the LSTM real short trajectories, keep manifests for traceability, and save everything needed to redraw plots. Chapter~\ref{ch:results} zooms out to the full script order again.
